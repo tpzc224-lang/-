@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ぎじろく（はなしあいの きろく）</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 7mm;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+    background-color: #eef2f6;
+    color: #1e293b;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 0 32px;
+  }
+
+  /* 画面操作用ツールバー（印刷時は非表示） */
+  .toolbar {
+    width: 210mm;
+    max-width: 98vw;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 10px 16px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .toolbar-note {
+    font-size: 13px;
+    color: #475569;
+  }
+
+  .toolbar-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: bold;
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.15s, transform 0.05s;
+  }
+
+  .btn:active {
+    transform: translateY(1px);
+  }
+
+  .btn-print {
+    background-color: #2563eb;
+    color: #ffffff;
+  }
+
+  .btn-print:hover {
+    background-color: #1d4ed8;
+  }
+
+  .btn-reset {
+    background-color: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+  }
+
+  .btn-reset:hover {
+    background-color: #e2e8f0;
+  }
+
+  /* A4用紙本体（余白を最小限にして用紙いっぱいに配置） */
+  .sheet {
+    width: 210mm;
+    height: 297mm;
+    background: #ffffff;
+    padding: 7mm;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  /* タイトル */
+  .doc-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #eff6ff;
+    border: 2px solid #3b82f6;
+    border-radius: 8px;
+    padding: 6px 12px;
+    flex-shrink: 0;
+  }
+
+  .doc-header h1 {
+    font-size: 20px;
+    font-weight: 800;
+    color: #1e3a8a;
+    letter-spacing: 0.08em;
+  }
+
+  /* 基本情報テーブル（ひづけ・ばしょ・しかい・きろく） */
+  .meta-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    flex-shrink: 0;
+  }
+
+  .meta-table th,
+  .meta-table td {
+    border: 1.5px solid #64748b;
+    height: 31px;
+    vertical-align: middle;
+  }
+
+  .meta-table th {
+    background-color: #f1f5f9;
+    font-size: 13px;
+    font-weight: bold;
+    color: #1e293b;
+    text-align: center;
+  }
+
+  .meta-table td {
+    padding: 0;
+    background-color: #ffffff;
+  }
+
+  /* 日付・曜日セル（どの端末でも確実に枠内に1行で収める） */
+  .date-cell {
+    padding: 0 5px !important;
+    white-space: nowrap;
+    font-size: 12.5px;
+    color: #1e293b;
+    overflow: hidden;
+  }
+
+  .date-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  select.date-select {
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: bold;
+    color: #0f172a;
+    background-color: #f8fafc;
+    border: 1px solid #94a3b8;
+    border-radius: 4px;
+    height: 22px;
+    line-height: 20px;
+    cursor: pointer;
+    text-align: center;
+    text-align-last: center;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6' viewBox='0 0 8 6'%3E%3Cpath fill='%23475569' d='M0 1l4 4 4-4z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 4px center;
+    background-size: 8px 6px;
+    padding: 0 14px 0 3px;
+  }
+
+  select.month-select,
+  select.day-select {
+    width: 40px;
+  }
+
+  select.wday-select {
+    width: 52px;
+  }
+
+  select.date-select:focus {
+    outline: 2px solid #3b82f6;
+    background-color: #eff6ff;
+  }
+
+  /* 枠いっぱいにフィットするテキスト入力欄 */
+  .cell-input {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background-color: #fafcff;
+    font-family: inherit;
+    font-size: 13.5px;
+    color: #0f172a;
+    padding: 2px 8px;
+    display: block;
+  }
+
+  .cell-input:focus {
+    outline: 2px solid #3b82f6;
+    outline-offset: -2px;
+    background-color: #eff6ff;
+  }
+
+  /* セクション共通 */
+  .section {
+    border: 1.5px solid #64748b;
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .section-title {
+    background-color: #e0f2fe;
+    color: #0c4a6e;
+    font-size: 13px;
+    font-weight: bold;
+    padding: 3px 10px;
+    border-bottom: 1.5px solid #64748b;
+    flex-shrink: 0;
+  }
+
+  /* 1. ぎだい */
+  .sec-topic {
+    flex-shrink: 0;
+  }
+
+  .sec-topic .topic-box {
+    height: 34px;
+  }
+
+  /* 2. でた いけん（8行・スペースを広く確保） */
+  .sec-opinions {
+    flex: 2.55;
+    min-height: 0;
+  }
+
+  .opinion-table {
+    width: 100%;
+    height: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .opinion-table thead th {
+    background-color: #f8fafc;
+    font-size: 12px;
+    font-weight: bold;
+    color: #334155;
+    border-bottom: 1px solid #64748b;
+    border-right: 1px solid #64748b;
+    height: 22px;
+    text-align: center;
+  }
+
+  .opinion-table thead th:last-child {
+    border-right: none;
+  }
+
+  .opinion-table tbody td {
+    border-bottom: 1px solid #94a3b8;
+    border-right: 1px solid #64748b;
+    padding: 0;
+    height: 12.5%;
+  }
+
+  .opinion-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .opinion-table tbody td:last-child {
+    border-right: none;
+  }
+
+  /* 3. きまった こと（強調枠） */
+  .sec-decision {
+    flex: 1.3;
+    min-height: 0;
+    border: 2px solid #2563eb;
+  }
+
+  .sec-decision .section-title {
+    background-color: #dbeafe;
+    color: #1e3a8a;
+    border-bottom: 1.5px solid #2563eb;
+  }
+
+  .area-input {
+    width: 100%;
+    height: 100%;
+    flex: 1;
+    border: none;
+    resize: none;
+    background-color: #fafcff;
+    font-family: inherit;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: #0f172a;
+    padding: 5px 10px;
+    display: block;
+  }
+
+  .area-input:focus {
+    outline: 2px solid #3b82f6;
+    outline-offset: -2px;
+    background-color: #eff6ff;
+  }
+
+  /* 4. つぎまでに やること（3行） */
+  .sec-actions {
+    flex-shrink: 0;
+  }
+
+  .action-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .action-table thead th {
+    background-color: #f8fafc;
+    font-size: 12px;
+    font-weight: bold;
+    color: #334155;
+    border-bottom: 1px solid #64748b;
+    border-right: 1px solid #64748b;
+    height: 22px;
+    text-align: center;
+  }
+
+  .action-table thead th:last-child {
+    border-right: none;
+  }
+
+  .action-table tbody td {
+    border-bottom: 1px solid #94a3b8;
+    border-right: 1px solid #64748b;
+    padding: 0;
+    height: 31px;
+  }
+
+  .action-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .action-table tbody td:last-child {
+    border-right: none;
+  }
+
+  /* 5. ふりかえり・めも（少し縮小） */
+  .sec-memo {
+    flex: 0.72;
+    min-height: 0;
+  }
+
+  /* 印刷・PDF保存時の最適化 */
+  @media print {
+    body {
+      background: #ffffff;
+      padding: 0;
+      margin: 0;
+    }
+
+    .toolbar {
+      display: none !important;
+    }
+
+    .sheet {
+      width: 100%;
+      height: 281mm; /* A4(297mm) - 上下余白(14mm) + 安全マージン */
+      padding: 0;
+      box-shadow: none;
+      overflow: hidden;
+      page-break-after: avoid;
+      page-break-inside: avoid;
+    }
+
+    .cell-input,
+    .area-input {
+      background-color: #ffffff !important;
+    }
+
+    select.date-select {
+      border: none;
+      background-color: transparent !important;
+      background-image: none !important;
+      padding: 0 2px;
+      height: auto;
+      line-height: 1.2;
+    }
+
+    select.month-select,
+    select.day-select {
+      width: 24px;
+    }
+
+    select.wday-select {
+      width: 34px;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-note">
+      わくをクリックして もじを うちこめます。おわったら「いんさつ・PDFほぞん」をおしてね。
+    </div>
+    <div class="toolbar-actions">
+      <button type="button" class="btn btn-reset" onclick="resetForm()">ぜんぶけす</button>
+      <button type="button" class="btn btn-print" onclick="window.print()">いんさつ・PDFほぞん</button>
+    </div>
+  </div>
+
+  <main class="sheet">
+    <!-- タイトル -->
+    <header class="doc-header">
+      <h1>ぎじろく（はなしあいの きろく）</h1>
+    </header>
+
+    <!-- 基本情報 -->
+    <table class="meta-table">
+      <colgroup>
+        <col style="width: 9%;">
+        <col style="width: 44%;">
+        <col style="width: 9%;">
+        <col style="width: 38%;">
+      </colgroup>
+      <tbody>
+        <tr>
+          <th>ひづけ</th>
+          <td class="date-cell">
+            <span class="date-inline">
+              <select id="meta_month" class="date-select month-select" aria-label="がつ"></select>がつ
+              <select id="meta_day" class="date-select day-select" aria-label="にち"></select>にち
+              （<select id="meta_wday" class="date-select wday-select" aria-label="ようび"></select>）ようび
+            </span>
+          </td>
+          <th>ばしょ</th>
+          <td><input type="text" id="meta_place" class="cell-input" aria-label="ばしょ"></td>
+        </tr>
+        <tr>
+          <th>しかい</th>
+          <td><input type="text" id="meta_chair" class="cell-input" aria-label="しかい"></td>
+          <th>きろく</th>
+          <td><input type="text" id="meta_scribe" class="cell-input" aria-label="きろく"></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- 1. ぎだい -->
+    <section class="section sec-topic">
+      <div class="section-title">1. ぎだい（きょう はなしあう こと）</div>
+      <div class="topic-box">
+        <input type="text" id="topic_text" class="cell-input" aria-label="ぎだい">
+      </div>
+    </section>
+
+    <!-- 2. でた いけん（8行） -->
+    <section class="section sec-opinions">
+      <div class="section-title">2. でた いけん</div>
+      <table class="opinion-table">
+        <colgroup>
+          <col style="width: 18%;">
+          <col style="width: 82%;">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>なまえ</th>
+            <th>いけん</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><input type="text" id="op_name_1" class="cell-input" aria-label="なまえ1"></td>
+            <td><input type="text" id="op_text_1" class="cell-input" aria-label="いけん1"></td>
+          </tr>
+          <tr>
+            <td><input type="text" id="op_name_2" class="cell-input" aria-label="なまえ2"></td>
+            <td><input type="text" id="op_text_2" class="cell-input" aria-label="いけん2"></td>
+          </tr>
+          <tr>
+            <td><input type="text" id="op_name_3" class="cell-input" aria-label="なまえ3"></td>
+            <td><input type="text" id="op_text_3" class="cell-input" aria-label="いけん3"></td>
+          </tr>
+          <tr>
+            <td><input type="text" id="op_name_4" class="cell-input" aria-label="なまえ4"></td>
+            <td><input type="text" id="op_text_4" class="cell-input" aria-label="いけん4"></td>
+          </tr>
+          <tr>
+            <td><input type="text" id="op_name_5" class="cell-input" aria-label="なまえ5"></td>
+            <td><input type="text" id="op_text_5" class="cell-input" aria-label="いけん5"></td>
+          </tr>
+          <tr>
+            <td><input type="text" id="op_name_6" class="cell-input" aria-label="なまえ6"></td>
+            <td><input type="text" id="op_text_6" class="cell-input" aria-label="いけん6"></td>
+          </tr>
+          <tr>
+            <td><input type="text" id="op_name_7" class="cell-input" aria-label="なまえ7"></td>
+            <td><input type="text" id="op_text_7" class="cell-input" aria-label="いけん7"></td>
+          </tr>
+          <tr>
+            <td><input type="text" id="op_name_8" class="cell-input" aria-label="なまえ8"></td>
+            <td><input type="text" id="op_text_8" class="cell-input" aria-label="いけん8"></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 3. きまった こと -->
+    <section class="section sec-decision">
+      <div class="section-title">3. きまった こと</div>
+      <textarea id="decision_text" class="area-input" aria-label="きまった こと"></textarea>
+    </section>
+
+    <!-- 4. つぎまでに やること -->
+    <section class="section sec-actions">
+      <div class="section-title">4. つぎまでに やること</div>
+      <table class="action-table">
+        <colgroup>
+          <col style="width: 42%;">
+          <col style="width: 16%;">
+          <col style="width: 42%;">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>やること</th>
+            <th>たんとう</th>
+            <th>いつまで</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><input type="text" id="act_task_1" class="cell-input" aria-label="やること1"></td>
+            <td><input type="text" id="act_who_1" class="cell-input" aria-label="たんとう1"></td>
+            <td class="date-cell">
+              <span class="date-inline">
+                <select id="act_month_1" class="date-select month-select" aria-label="いつまでがつ1"></select>がつ
+                <select id="act_day_1" class="date-select day-select" aria-label="いつまでにち1"></select>にち
+                （<select id="act_wday_1" class="date-select wday-select" aria-label="いつまでようび1"></select>）ようび
+              </span>
+            </td>
+          </tr>
+          <tr>
+            <td><input type="text" id="act_task_2" class="cell-input" aria-label="やること2"></td>
+            <td><input type="text" id="act_who_2" class="cell-input" aria-label="たんとう2"></td>
+            <td class="date-cell">
+              <span class="date-inline">
+                <select id="act_month_2" class="date-select month-select" aria-label="いつまでがつ2"></select>がつ
+                <select id="act_day_2" class="date-select day-select" aria-label="いつまでにち2"></select>にち
+                （<select id="act_wday_2" class="date-select wday-select" aria-label="いつまでようび2"></select>）ようび
+              </span>
+            </td>
+          </tr>
+          <tr>
+            <td><input type="text" id="act_task_3" class="cell-input" aria-label="やること3"></td>
+            <td><input type="text" id="act_who_3" class="cell-input" aria-label="たんとう3"></td>
+            <td class="date-cell">
+              <span class="date-inline">
+                <select id="act_month_3" class="date-select month-select" aria-label="いつまでがつ3"></select>がつ
+                <select id="act_day_3" class="date-select day-select" aria-label="いつまでにち3"></select>にち
+                （<select id="act_wday_3" class="date-select wday-select" aria-label="いつまでようび3"></select>）ようび
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 5. ふりかえり・めも -->
+    <section class="section sec-memo">
+      <div class="section-title">5. ふりかえり・めも</div>
+      <textarea id="memo_text" class="area-input" aria-label="ふりかえり・めも"></textarea>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "gijiroku_shogakusei_v1";
+
+    function populateDropdowns() {
+      document.querySelectorAll(".month-select").forEach(sel => {
+        sel.add(new Option("", ""));
+        for (let m = 1; m <= 12; m++) {
+          sel.add(new Option(String(m), String(m)));
+        }
+      });
+
+      document.querySelectorAll(".day-select").forEach(sel => {
+        sel.add(new Option("", ""));
+        for (let d = 1; d <= 31; d++) {
+          sel.add(new Option(String(d), String(d)));
+        }
+      });
+
+      const wdays = ["げつ", "か", "すい", "もく", "きん"];
+      document.querySelectorAll(".wday-select").forEach(sel => {
+        sel.add(new Option("", ""));
+        wdays.forEach(w => {
+          sel.add(new Option(w, w));
+        });
+      });
+    }
+
+    function saveForm() {
+      const data = {};
+      document.querySelectorAll("input, textarea, select").forEach(el => {
+        if (el.id) {
+          data[el.id] = el.value;
+        }
+      });
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (e) {}
+    }
+
+    function loadForm() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        Object.keys(data).forEach(id => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.value = data[id];
+          }
+        });
+      } catch (e) {}
+    }
+
+    function resetForm() {
+      if (!confirm("にゅうりょくした ないようを ぜんぶ けしますか？")) {
+        return;
+      }
+      document.querySelectorAll("input, textarea, select").forEach(el => {
+        el.value = "";
+      });
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {}
+    }
+
+    populateDropdowns();
+    loadForm();
+
+    document.querySelectorAll("input, textarea, select").forEach(el => {
+      el.addEventListener("input", saveForm);
+      el.addEventListener("change", saveForm);
+    });
+  </script>
+</body>
+</html>
